@@ -1,6 +1,6 @@
-# Progodyssey Traineeship Program
+# Progyssey Traineeship Program
 
-Welcome to the Progodyssey Traineeship Program! This project serves as the web application for managing applications to the Progodyssey Traineeship Program, where aspiring IT professionals can apply for the program, learn, and grow in the tech industry.
+Welcome to the Progyssey Traineeship Program! This project serves as the web application for managing applications to the Progyssey Traineeship Program, where aspiring IT professionals can apply for the program, learn, and grow in the tech industry.
 
 ## Features
 - **Landing Page**: Introduction to the program and resources for prospective trainees.
