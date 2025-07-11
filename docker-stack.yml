@@ -1,0 +1,73 @@
+version: '3.8'
+
+services:
+  # caddy:
+  #   image: caddy:2-alpine
+  #   ports:
+  #     - "80:80"
+  #     - "443:443"
+  #   volumes:
+  #     - ../Caddyfile:/etc/caddy/Caddyfile
+  #     - caddy_data:/data
+  #     - caddy_config:/config
+  #   # networks:
+  #   #   - proxy-network
+  #   deploy:
+  #     replicas: 1
+  #     restart_policy:
+  #       condition: any
+  #       delay: 5s
+  #       max_attempts: 3
+  #       window: 120s
+  #     placement:
+  #       constraints:
+  #         - node.role == manager
+  #   healthcheck:
+  #     test: ["CMD", "caddy", "version"]
+  #     interval: 30s
+  #     timeout: 10s
+  #     retries: 3
+  #     start_period: 10s
+
+  progyssey:
+    image: progyssey-progyssey:latest
+    ports:
+      - "3002:3002"
+    env_file:
+      - .env
+    environment:
+      - NODE_ENV=${NODE_ENV:-production}
+      - PORT=${PORT:-3002}
+      - LISTMONK_URL=${LISTMONK_URL}
+      - LISTMONK_USERNAME=${LISTMONK_USERNAME}
+      - LISTMONK_PASSWORD=${LISTMONK_PASSWORD}
+      - LIST_ID=${LIST_ID}
+      - LISTMONK_BASE_URL=${LISTMONK_BASE_URL}
+      - PRESET_CAMPAIGN_ID=${PRESET_CAMPAIGN_ID}
+      - TEMPLATE_ID_WEEK_1=${TEMPLATE_ID_WEEK_1}
+      - TEMPLATE_ID_WEEK_2=${TEMPLATE_ID_WEEK_2}
+      - TEMPLATE_ID_WEEK_3=${TEMPLATE_ID_WEEK_3}
+      - TEMPLATE_ID_WEEK_4=${TEMPLATE_ID_WEEK_4}
+    # networks:
+    #   - progyssey-network
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: any
+        delay: 5s
+        max_attempts: 3
+        window: 120s
+      placement:
+        constraints:
+          - node.role == manager
+    # healthcheck:
+    #   test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3002/health"]
+    #   interval: 30s
+    #   timeout: 10s
+    #   retries: 3
+    #   start_period: 40s
+
+# networks:
+#   progyssey-network:
+#     driver: overlay
+#     attachable: true
