@@ -22,8 +22,14 @@ services:
       - TEMPLATE_ID_WEEK_3=${TEMPLATE_ID_WEEK_3}
       - TEMPLATE_ID_WEEK_4=${TEMPLATE_ID_WEEK_4}
     restart: unless-stopped
+    # Logging configuration to prevent disk space issues
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3002/health"]
+      test: ["CMD", "curl", "-f", "http://localhost:3002/health"]
       interval: 30s
       timeout: 10s
       retries: 3
