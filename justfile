@@ -1,164 +1,165 @@
-# Docker Stack Management for Progyssey
-# Run `just --list` to see all available commands
+# Progyssey Docker Compose Management
+# Usage: just <command>
 
-STACK_NAME := "progyssey"
-COMPOSE_FILE := "docker-stack.yml"
-SERVICE_NAME := STACK_NAME + "_progyssey"
-
-# Show available commands
+# Default recipe - shows available commands
 default:
     @just --list
 
-# Deploy the Docker stack (initializes swarm if needed)
-deploy:
-    #!/bin/bash
-    set -e
-    echo "Starting Docker Stack deployment for {{STACK_NAME}}..."
-    
-    # Check if Docker is running
-    if ! docker info > /dev/null 2>&1; then
-        echo "❌ Docker is not running. Please start Docker first."
-        exit 1
-    fi
-    
-    # Initialize Docker Swarm if not already initialized
-    if ! docker info | grep -q "Swarm: active"; then
-        echo "Initializing Docker Swarm..."
-        docker swarm init
-        echo "✅ Docker Swarm initialized successfully"
-    else
-        echo "✅ Docker Swarm is already active"
-    fi
+# Variables
+project_name := "progyssey"
+container_name := "progyssey"
+health_url := "http://localhost:3002/health"
+compose_file := "docker-compose.yml"
 
-    # Validate environment
-    echo "Validating environment..."
-    if [ ! -f ".env" ]; then
-        echo "⚠️  Warning: .env file not found"
-    else
-        echo "✅ .env file found"
-    fi
-    
-    # Build the image
-    echo "Building Docker image..."
-    if docker compose build; then
-        echo "✅ Docker image built successfully"
-    else
-        echo "❌ Docker build failed. Please check your Dockerfile and try again."
-        exit 1
-    fi
+# Start services
+start:
+    @echo "Starting {{project_name}} services..."
+    docker compose up -d
+    @echo "✅ Services started"
+    @echo "⏳ Waiting for health check..."
+    @sleep 5
+    @just health
 
-    # Verify image exists
-    if docker image inspect progyssey-progyssey:latest > /dev/null 2>&1; then
-        echo "✅ Image progyssey-progyssey:latest verified"
-    else
-        echo "❌ Image not found after build. Something went wrong."
-        exit 1
-    fi
-    
-    # Deploy the stack
-    echo "Deploying stack: {{STACK_NAME}}..."
-    docker stack deploy -c {{COMPOSE_FILE}} {{STACK_NAME}}
-    
-    # Wait for services to be ready
-    echo "Waiting for services to start..."
-    sleep 15
-    
-    # Check deployment success
-    echo "Checking deployment status..."
-    REPLICAS=$(docker stack services {{STACK_NAME}} --format '{{{{.Replicas}}' | head -1)
-    if [[ "$REPLICAS" == "0/"* ]]; then
-        echo "⚠️  Warning: Service appears to be failing to start"
-        echo "Running diagnostics..."
-        just diagnose
-        echo ""
-        echo "🔧 Try these commands to troubleshoot:"
-        echo "  - just logs-recent    # Check recent logs"
-        echo "  - just tasks          # See task failures"
-        echo "  - just rebuild        # Force clean rebuild"
-    else
-        echo "✅ Services appear to be running"
-        echo "Stack status:"
-        docker stack services {{STACK_NAME}}
-        echo ""
-        echo "Application should be available at: http://localhost:3002"
-        echo "Health check: http://localhost:3002/health"
-    fi
-    
-    echo ""
-    echo "Useful commands:"
-    echo "  - Check services: just status"
-    echo "  - View logs: just logs"
-    echo "  - Diagnose issues: just diagnose"
-    echo "  - Remove stack: just stop"
-
-# Start the stack (alias for deploy)
-start: deploy
-
-# Stop the Docker stack
+# Stop services
 stop:
-    #!/bin/bash
-    echo "🛑 Stopping {{STACK_NAME}} stack..."
-    docker stack rm {{STACK_NAME}}
-    echo "✅ Stack stopped"
+    @echo "🛑 Stopping {{project_name}} services..."
+    docker compose down
+    @echo "✅ Services stopped"
 
-# Restart the Docker stack
+# Restart services
 restart:
-    #!/bin/bash
-    echo "Restarting {{STACK_NAME}} stack..."
-    docker stack rm {{STACK_NAME}}
-    echo "Waiting for cleanup..."
-    sleep 10
-    just deploy
+    @echo "🔄 Restarting {{project_name}} services..."
+    @just stop
+    @sleep 2
+    @just start
 
-# Show stack services status
+# Check health status
+health:
+    @echo "🏥 Checking health status..."
+    @echo "📊 Container status:"
+    @docker ps -a | grep {{container_name}} || echo "No container found"
+    @echo ""
+    @if docker ps --format "table {{{{.Names}}}}" | grep -q "{{container_name}}"; then \
+        echo "✅ Container is running"; \
+        echo "🔍 Testing health endpoint..."; \
+        if curl -s -f "{{health_url}}" > /dev/null 2>&1; then \
+            echo "✅ Health check passed"; \
+            curl -s "{{health_url}}" | jq '.' 2>/dev/null || curl -s "{{health_url}}"; \
+        else \
+            echo "❌ Health check failed - application not responding"; \
+            echo "📋 Recent logs:"; \
+            docker compose logs --tail=10; \
+            exit 1; \
+        fi; \
+    else \
+        echo "❌ Container {{container_name}} is not running"; \
+        echo "📋 Container status and logs:"; \
+        docker ps -a | grep {{container_name}}; \
+        echo "📋 Recent logs:"; \
+        docker compose logs --tail=10; \
+        exit 1; \
+    fi
+
+# Show service status
 status:
-    #!/bin/bash
-    echo "Stack status:"
-    docker stack services {{STACK_NAME}} 2>/dev/null || echo "Stack is not running"
+    @echo "📊 Service Status:"
+    @docker compose ps
+    @echo ""
+    @echo "📈 Container Stats:"
+    @docker stats {{container_name}} --no-stream --format "table {{{{.Container}}}}\t{{{{.CPUPerc}}}}\t{{{{.MemUsage}}}}\t{{{{.NetIO}}}}" 2>/dev/null || echo "Container not running"
 
-# Follow service logs
-logs:
-    #!/bin/bash
-    echo "Service logs:"
-    docker service logs {{STACK_NAME}}_progyssey --follow
+# View logs
+logs *args="":
+    @echo "📋 Viewing logs for {{project_name}}..."
+    docker compose logs {{args}}
 
-# Show stack services with detailed info
-ps:
-    #!/bin/bash
-    echo "Detailed stack services:"
-    docker stack ps {{STACK_NAME}} 2>/dev/null || echo "Stack is not running"
+# Follow logs in real-time
+logs-follow:
+    @echo "📋 Following logs for {{project_name}} (Ctrl+C to stop)..."
+    docker compose logs -f
 
-# Remove all unused Docker resources
-cleanup:
-    #!/bin/bash
-    echo "Cleaning up unused Docker resources..."
+# View last 50 log lines
+logs-tail:
+    @echo "📋 Last 50 log lines for {{project_name}}..."
+    docker compose logs --tail=50
+
+# Debug container issues
+debug:
+    @echo "🔍 Debugging container issues..."
+    @echo "=== Container Status ==="
+    @docker ps -a | grep {{container_name}} || echo "No containers found"
+    @echo ""
+    @echo "=== Recent Logs ==="
+    @docker compose logs --tail=20
+    @echo ""
+    @echo "=== Container Inspect ==="
+    @docker inspect {{container_name}} --format='{{{{.State.Status}}}} - {{{{.State.ExitCode}}}} - {{{{.State.Error}}}}' 2>/dev/null || echo "Container not found"
+
+# Build services
+build:
+    @echo "🔨 Building {{project_name}} services..."
+    docker compose build
+    @echo "✅ Build completed"
+
+# Build and start (fresh deployment)
+deploy:
+    @echo "Deploying {{project_name}}..."
+    @just fix-networks
+    @just build
+    @just restart
+    @echo "✅ Deployment completed"
+
+
+# Clean up - remove containers, networks, and volumes
+clean:
+    @echo "🧹 Cleaning up {{project_name}}..."
+    docker compose down -v --remove-orphans
+    @echo "✅ Cleanup completed"
+
+# Remove project images only
+clean-images:
+    @echo "🧹 Removing {{project_name}} images..."
+    docker compose down --remove-orphans
+    docker images | grep "{{project_name}}" | awk '{print $3}' | xargs -r docker rmi -f 2>/dev/null || true
+    @echo "✅ Project images removed"
+
+# Remove everything including images
+clean-all:
+    @echo "🧹 Deep cleaning {{project_name}}..."
+    docker compose down -v --remove-orphans --rmi all
+    @echo "✅ Deep cleanup completed"
+
+# Prune Docker system (remove unused containers, networks, images)
+prune:
+    @echo "🧹 Pruning Docker system..."
     docker system prune -f
-    docker volume prune -f
-    echo "✅ Cleanup completed"
+    @echo "✅ Docker system pruned"
 
-# Check if Docker and Swarm are ready
-check:
-    #!/bin/bash
-    echo "Checking Docker environment..."
-    
-    # Check if Docker is running
-    if ! docker info > /dev/null 2>&1; then
-        echo "❌ Docker is not running"
-        exit 1
-    else
-        echo "✅ Docker is running"
-    fi
-    
-    # Check if Swarm is active
-    if docker info | grep -q "Swarm: active"; then
-        echo "✅ Docker Swarm is active"
-    else
-        echo "⚠️  Docker Swarm is not initialized"
-    fi
-    
-    # Check if stack is running
-    docker stack services {{STACK_NAME}}
-    if docker stack services progyssey --format '{{{{.Replicas}}' | grep -vq 0
-    then echo "✅ Stack {{STACK_NAME}} is running"
-    else echo "⚠️  Stack {{STACK_NAME}} is not running"
-    fi
+# Prune everything including volumes
+prune-all:
+    @echo "🧹 Pruning Docker system (including volumes)..."
+    docker system prune -a -f --volumes
+    @echo "✅ Complete Docker system prune completed"
+
+# Show container resource usage
+# Show container resource usage
+stats:
+    @echo "📊 Real-time container stats (Ctrl+C to stop)..."
+    @docker stats $(docker ps --format "{{{{.Names}}}}" | grep {{container_name}}) 2>/dev/null || echo "Container not running"
+# Show Docker networks
+networks:
+    @echo "🌐 Docker Networks:"
+    @docker network ls
+    @echo ""
+    @echo "🔍 Project-related networks:"
+    @docker network ls | grep {{project_name}} || echo "No project networks found"
+
+# Fix network conflicts
+fix-networks:
+    @echo "🔧 Fixing network conflicts..."
+    @echo "Stopping any running containers..."
+    @docker compose down --remove-orphans 2>/dev/null || true
+    @echo "Removing conflicting networks..."
+    @docker network rm {{project_name}}_default 2>/dev/null || true
+    @docker network prune -f
+    @echo "✅ Network conflicts resolved"
