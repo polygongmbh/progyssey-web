@@ -43,7 +43,7 @@ Welcome to the Progyssey Traineeship Program! This project serves as the web app
 ### 1. Clone the repository
 
 ```bash
-git clone git@forge.ftt.gmbh:ryanmwangi/progodyssey.git
+git clone git@forge.ftt.gmbh:Progyssey/progyssey-web.git
 ```
 
 ### 2. Install Dependencies
