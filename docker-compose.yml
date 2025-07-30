@@ -22,6 +22,7 @@ services:
       - TEMPLATE_ID_WEEK_3=${TEMPLATE_ID_WEEK_3}
       - TEMPLATE_ID_WEEK_4=${TEMPLATE_ID_WEEK_4}
     restart: unless-stopped
+    
     # Logging configuration to prevent disk space issues
     logging:
       driver: "json-file"
