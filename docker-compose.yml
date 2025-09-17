@@ -3,7 +3,7 @@ services:
     build: 
       context: .
       dockerfile: Dockerfile
-    container_name: progyssey
+    container_name: progyssey-web
     ports:
       - "3002:3002"
     env_file:
