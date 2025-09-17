@@ -1,4 +1,5 @@
 import fetch from 'node-fetch';
+import nodemailer from 'nodemailer';
 
 // Function to handle form submission and send transactional email via Listmonk
 export async function submitToListmonk(req, res) {
@@ -15,6 +16,11 @@ export async function submitToListmonk(req, res) {
     const week2TemplateId = parseInt(process.env.TEMPLATE_ID_WEEK_2, 10);
     const week3TemplateId = parseInt(process.env.TEMPLATE_ID_WEEK_3, 10);
     const week4TemplateId = parseInt(process.env.TEMPLATE_ID_WEEK_4, 10);
+    // Admin notification recipients (comma or semicolon-separated)
+    const adminRecipients = (process.env.ADMIN_NOTIFY_RECIPIENTS || '')
+        .split(/[;,]/)
+        .map((s) => s.trim())
+        .filter(Boolean);
 
     // Encode username and password as base64
     const auth = Buffer.from(`${listmonkUsername}:${listmonkPassword}`).toString('base64');
@@ -134,6 +140,65 @@ export async function submitToListmonk(req, res) {
 
         const dispatchResult = await txResponse.json();
         console.log('Welcome email dispatched successfully:', dispatchResult);
+
+        // Send admin notification about the new signup via SMTP (non-blocking)
+        (async () => {
+            try {
+                if (!adminRecipients.length) {
+                    console.warn('ADMIN_NOTIFY_RECIPIENTS not set; skipping admin notification.');
+                    return;
+                }
+
+                const smtpHost = process.env.SMTP_HOST;
+                const smtpPort = parseInt(process.env.SMTP_PORT || '587', 10);
+                const smtpSecureEnv = String(process.env.SMTP_SECURE || '').toLowerCase();
+                const smtpSecure = smtpSecureEnv === 'true' || smtpPort === 465; // heuristic
+                const smtpUser = process.env.SMTP_USER;
+                const smtpPass = process.env.SMTP_PASS;
+                const smtpFrom = process.env.SMTP_FROM || 'Janek <janek@melonion.me>';
+
+                if (!smtpHost) {
+                    console.warn('SMTP_HOST not set; skipping admin notification.');
+                    return;
+                }
+
+                const transporter = nodemailer.createTransport({
+                    host: smtpHost,
+                    port: smtpPort,
+                    secure: smtpSecure,
+                    auth: smtpUser && smtpPass ? { user: smtpUser, pass: smtpPass } : undefined,
+                });
+
+                const subject = `New Progyssey Traineeship signup: ${name || ''} <${email}>`;
+                const text = [
+                    'A new user has signed up to the program.',
+                    '',
+                    `Name: ${name || ''}`,
+                    `Email: ${email}`,
+                    `Message: ${message || ''}`,
+                ].join('\n');
+                const html = `
+                    <div>
+                      <p>A new user has signed up to the program.</p>
+                      <ul>
+                        <li><strong>Name:</strong> ${name || ''}</li>
+                        <li><strong>Email:</strong> ${email}</li>
+                        <li><strong>Message:</strong> ${message ? String(message).replace(/</g, '&lt;').replace(/>/g, '&gt;') : ''}</li>
+                      </ul>
+                    </div>`;
+
+                const info = await transporter.sendMail({
+                    from: smtpFrom,
+                    to: adminRecipients.join(', '),
+                    subject,
+                    text,
+                    html,
+                });
+                console.log('Admin notification email sent:', info && info.messageId ? info.messageId : 'ok');
+            } catch (err) {
+                console.error('Failed to send admin notification via SMTP:', err);
+            }
+        })();
 
         // Schedule the remaining follow-up emails
         await scheduleTransactionalEmails(email, name, message, auth, listmonkBaseUrl);

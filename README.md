@@ -6,6 +6,7 @@ Welcome to the Progyssey Traineeship Program! This project serves as the web app
 - **Landing Page**: Introduction to the program and resources for prospective trainees.
 - **Application Form**: Users can submit their applications via a form.
 - **Listmonk Integration**: Form submissions are sent to Listmonk for managing mailing lists.
+- **Admin Notifications (SMTP)**: After each signup, an admin notification email is sent to recipients you configure via SMTP, containing the submitted form details (name, email, message).
 - **Static File Serving**: Static files such as images, stylesheets, and scripts are served from a dedicated `public` directory.
 - **Server and Route Handling**: Routes are organized into separate files to keep the application modular.
 
@@ -72,6 +73,15 @@ TEMPLATE_ID_WEEK_2=102              # Example: 102 (numeric ID of week 2 email t
 TEMPLATE_ID_WEEK_3=103              # Example: 103 (numeric ID of week 3 email template)
 TEMPLATE_ID_WEEK_4=104              # Example: 104 (numeric ID of week 4 email template)
 PORT=3002
+
+# Admin SMTP notification settings
+ADMIN_NOTIFY_RECIPIENTS=janek@melonion.me,ryan@progodyssey.com
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_SECURE=false                   # true for port 465, else usually false
+SMTP_USER=your-smtp-username        # optional if server allows unauthenticated relay
+SMTP_PASS=your-smtp-password        # optional if server allows unauthenticated relay
+SMTP_FROM="ProgOdyssey" <no-reply@progodyssey.com>
 ```
 
 ### 4. Run the Development Server
@@ -89,6 +99,12 @@ The server will be available at `http://localhost:3002`.
 - Open the landing page in a browser (`http://localhost:3002`).
 - Fill in the application form and submit.
 - Check your Listmonk instance to confirm that the form submission data is received and processed.
+- Check your SMTP logs/inbox to confirm that an admin notification email was sent to the configured `ADMIN_NOTIFY_RECIPIENTS`.
+
+### Notes on Admin Notifications
+- Admin notification emails are sent directly via SMTP and do not rely on Listmonk templates.
+- Set `ADMIN_NOTIFY_RECIPIENTS` as a comma or semicolon-separated list of emails.
+- If `SMTP_HOST` or `ADMIN_NOTIFY_RECIPIENTS` are not set, admin notifications are skipped with a warning in logs.
 
 ## Building and Running with Docker
 
