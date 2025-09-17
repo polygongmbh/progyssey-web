@@ -7,7 +7,7 @@ default:
 
 # Variables
 project_name := "progyssey"
-container_name := "progyssey"
+container_name := "progyssey-web"
 health_url := "http://localhost:3002/health"
 compose_file := "docker-compose.yml"
 
